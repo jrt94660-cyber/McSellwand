@@ -26,6 +26,9 @@ sellwand:
     - ""
     - "&8ᴇɴᴅᴇʀ ᴄʜᴇsᴛs ᴄᴀɴɴᴏᴛ ʙᴇ sᴏʟᴅ"
     - "&#A20AD6ᴍᴀɴɪʟᴀᴍᴄ"
+  default-uses: -1
+  default-time: "never"
+  default-durability: -1
   enchantments:
     unbreaking: 3
     efficiency: 5
@@ -42,4 +45,7 @@ messages:
   given: "&#A20AD6&lSELLWAND &8» &7You gave &f%player% &7a sellwand."
   received: "&#A20AD6&lSELLWAND &8» &7You received an Amethyst Sellwand."
   reloaded: "&#A20AD6&lSELLWAND &8» &7Configuration reloaded."
-  usage: "&cUsage: /sellwand give <player> [amount] | /sellwand reload"
+  expired: "&#A20AD6&lSELLWAND &8» &cThis sellwand has self-destructed."
+  depleted: "&#A20AD6&lSELLWAND &8» &cThis sellwand has no uses left."
+  broken: "&#A20AD6&lSELLWAND &8» &cYour sellwand has broken."
+  usage: "&cUsage: /sellwand give <player> [amount] [uses] [time] [durability] | /sellwand reload"
