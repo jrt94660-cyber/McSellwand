@@ -192,7 +192,8 @@ public final class McSellwand extends JavaPlugin implements Listener {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
 
         Player player = event.getPlayer();
-        if (!player.hasPermission("mcsellwand.use") || !isSellwand(event.getItem())) return;
+        ItemStack held = event.getItem();
+        if (!player.hasPermission("mcsellwand.use") || !isSellwand(held)) return;
 
         Block clicked = event.getClickedBlock();
         if (clicked == null) return;
