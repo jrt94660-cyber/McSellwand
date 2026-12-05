@@ -1,0 +1,45 @@
+# Material prices are paid per item. Materials not listed here stay in storage.
+prices:
+  DIAMOND: 100.0
+  EMERALD: 50.0
+  GOLD_INGOT: 10.0
+  IRON_INGOT: 5.0
+  NETHERITE_INGOT: 500.0
+  COAL: 2.0
+  REDSTONE: 1.0
+  LAPIS_LAZULI: 2.0
+  COPPER_INGOT: 3.0
+  ANCIENT_DEBRIS: 250.0
+
+sellwand:
+  name: "&#A20AD6ᴬᴍᴇᴛʜʏsᴛ sᴇʟʟᴡᴀɴᴅ"
+  lore:
+    - "&8ᴍʏᴛʜɪᴄ ɪᴛᴇᴍ"
+    - ""
+    - "&7ᴛʜᴇ ᴘᴏᴡᴇʀ ᴏғ ᴀᴍᴇᴛʜʏsᴛ"
+    - "&7ᴛᴜʀɴs sᴛᴏʀᴇᴅ ɪᴛᴇᴍs"
+    - "&7ɪɴᴛᴏ ᴠᴀʟᴜᴀʙʟᴇ ᴄᴏɪɴs."
+    - ""
+    - "&#A20AD6ᴜsᴀɢᴇ"
+    - "&f» &7ᴄʟɪᴄᴋ ᴀɴʏ sᴛᴏʀᴀɢᴇ"
+    - "&f» &7ʀɪɢʜᴛ-ᴏʀ ʟᴇғᴛ-ᴄʟɪᴄᴋ"
+    - ""
+    - "&8ᴇɴᴅᴇʀ ᴄʜᴇsᴛs ᴄᴀɴɴᴏᴛ ʙᴇ sᴏʟᴅ"
+    - "&#A20AD6ᴍᴀɴɪʟᴀᴍᴄ"
+  enchantments:
+    unbreaking: 3
+    efficiency: 5
+    fortune: 3
+    mending: 1
+
+messages:
+  no-permission: "&cYou don't have permission."
+  no-economy: "&cThe economy provider is unavailable."
+  not-storage: "&cYou must click a supported storage block."
+  ender-chest: "&cEnder Chests cannot be sold."
+  nothing-to-sell: "&7There are no sellable items in this storage."
+  sold: "&#A20AD6&lSELLWAND &8» &7Sold &f%items% items &7for &#A20AD6$%money%&7."
+  given: "&#A20AD6&lSELLWAND &8» &7You gave &f%player% &7a sellwand."
+  received: "&#A20AD6&lSELLWAND &8» &7You received an Amethyst Sellwand."
+  reloaded: "&#A20AD6&lSELLWAND &8» &7Configuration reloaded."
+  usage: "&cUsage: /sellwand give <player> [amount] | /sellwand reload"
