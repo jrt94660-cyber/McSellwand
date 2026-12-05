@@ -42,6 +42,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
     private final DecimalFormat moneyFormat = new DecimalFormat("#,##0.##");
     private NamespacedKey sellwandKey;
     private NamespacedKey expiryKey;
+    private NamespacedKey timerDurationKey;
     private NamespacedKey usesKey;
     private NamespacedKey durabilityKey;
     private Economy economy;
@@ -51,6 +52,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
         saveDefaultConfig();
         sellwandKey = new NamespacedKey(this, "amethyst_sellwand");
         expiryKey = new NamespacedKey(this, "expiry");
+        timerDurationKey = new NamespacedKey(this, "timer_duration");
         usesKey = new NamespacedKey(this, "uses");
         durabilityKey = new NamespacedKey(this, "durability");
         setupEconomy();
@@ -93,15 +95,15 @@ public final class McSellwand extends JavaPlugin implements Listener {
             }
             int uses = getConfig().getInt("sellwand.default-uses", -1);
             String defaultTime = getConfig().getString("sellwand.default-time", "never");
-            long expiry = parseDuration(defaultTime);
+            long duration = parseDuration(defaultTime);
             int durability = getConfig().getInt("sellwand.default-durability", -1);
             int maxDurability = Material.NETHERITE_AXE.getMaxDurability();
-            if (uses == 0 || uses < -1 || expiry == Long.MIN_VALUE
+            if (uses == 0 || uses < -1 || duration == Long.MIN_VALUE
                     || durability == 0 || durability < -1 || durability > maxDurability) {
                 sender.sendMessage(color("&cInvalid default sellwand settings in config.yml."));
                 return true;
             }
-            ItemStack wand = createSellwand(uses, expiry, durability);
+            ItemStack wand = createSellwand(uses, duration, durability);
             wand.setAmount(amount);
             Map<Integer, ItemStack> overflow = target.getInventory().addItem(wand);
             overflow.values().forEach(item -> target.getWorld().dropItemNaturally(target.getLocation(), item));
@@ -144,13 +146,14 @@ public final class McSellwand extends JavaPlugin implements Listener {
             }
 
             if (args[0].equalsIgnoreCase("time")) {
-                long expiry = parseDuration(args[1]);
-                if (expiry == Long.MIN_VALUE) {
+                long duration = parseDuration(args[1]);
+                if (duration == Long.MIN_VALUE) {
                     player.sendMessage(color("&cInvalid time. Use 30s, 10m, 2h, 7d, or never."));
                     return true;
                 }
-                if (expiry == -1L) data.remove(expiryKey);
-                else data.set(expiryKey, PersistentDataType.LONG, expiry);
+                data.remove(expiryKey);
+                if (duration == -1L) data.remove(timerDurationKey);
+                else data.set(timerDurationKey, PersistentDataType.LONG, duration);
                 updateStatsLore(meta);
                 held.setItemMeta(meta);
                 player.sendMessage(message("time-updated").replace("%time%", args[1]));
@@ -205,7 +208,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
                 case "d" -> 86_400_000L;
                 default -> 0L;
             };
-            return Math.addExact(System.currentTimeMillis(), Math.multiplyExact(value, multiplier));
+            return Math.multiplyExact(value, multiplier);
         } catch (ArithmeticException | NumberFormatException exception) { return Long.MIN_VALUE; }
     }
 
@@ -218,7 +221,8 @@ public final class McSellwand extends JavaPlugin implements Listener {
         Integer durability = data.get(durabilityKey, PersistentDataType.INTEGER);
         int end = lore.size();
         lore.set(end - 3, color("&7ᴜsᴇs: &f" + (uses == null || uses == -1 ? "∞" : uses)));
-        lore.set(end - 2, color("&7ᴇxᴘɪʀᴇs: &f" + (expiry == null ? "ɴᴇᴠᴇʀ" : "ᴀᴄᴛɪᴠᴇ")));
+        Long duration = data.get(timerDurationKey, PersistentDataType.LONG);
+        lore.set(end - 2, color("&7ᴇxᴘɪʀᴇs: &f" + (expiry != null ? "ᴀᴄᴛɪᴠᴇ" : duration != null ? "ɴᴏᴛ sᴛᴀʀᴛᴇᴅ" : "ɴᴇᴠᴇʀ")));
         lore.set(end - 1, color("&7ᴅᴜʀᴀʙɪʟɪᴛʏ: &f" + (durability == null || durability == -1 ? "∞" : durability)));
         meta.setLore(lore);
     }
@@ -232,7 +236,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
         lore.add(color("&8"));
         lore.add(color("&#A20AD6ᴡᴀɴᴅ sᴛᴀᴛs"));
         lore.add(color("&7ᴜsᴇs: &f" + (uses == -1 ? "∞" : uses)));
-        lore.add(color("&7ᴇxᴘɪʀᴇs: &f" + (expiry == -1 ? "ɴᴇᴠᴇʀ" : "ᴛɪᴍᴇ ʟɪᴍɪᴛ")));
+        lore.add(color("&7ᴇxᴘɪʀᴇs: &f" + (expiry == -1 ? "ɴᴇᴠᴇʀ" : "ɴᴏᴛ sᴛᴀʀᴛᴇᴅ")));
         lore.add(color("&7ᴅᴜʀᴀʙɪʟɪᴛʏ: &f" + (durability == -1 ? "∞" : durability)));
         meta.setLore(lore);
         addEnchantment(meta, "unbreaking", Enchantment.UNBREAKING);
@@ -246,7 +250,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
         data.set(sellwandKey, PersistentDataType.BYTE, (byte) 1);
         data.set(usesKey, PersistentDataType.INTEGER, uses);
         data.set(durabilityKey, PersistentDataType.INTEGER, durability);
-        if (expiry >= 0) data.set(expiryKey, PersistentDataType.LONG, expiry);
+        if (expiry >= 0) data.set(timerDurationKey, PersistentDataType.LONG, expiry);
         if (durability > 0 && meta instanceof Damageable damageable) {
             damageable.setDamage(Material.NETHERITE_AXE.getMaxDurability() - durability);
         }
@@ -336,6 +340,14 @@ public final class McSellwand extends JavaPlugin implements Listener {
     private void consumeUseAndDurability(Player player, ItemStack held, Integer uses) {
         ItemMeta meta = held.getItemMeta();
         PersistentDataContainer data = meta.getPersistentDataContainer();
+        Long timerDuration = data.get(timerDurationKey, PersistentDataType.LONG);
+        if (timerDuration != null && !data.has(expiryKey, PersistentDataType.LONG)) {
+            try {
+                data.set(expiryKey, PersistentDataType.LONG, Math.addExact(System.currentTimeMillis(), timerDuration));
+            } catch (ArithmeticException exception) {
+                data.remove(timerDurationKey);
+            }
+        }
         if (uses != null && uses > 0) {
             uses--;
             data.set(usesKey, PersistentDataType.INTEGER, uses);
