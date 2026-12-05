@@ -1,0 +1,18 @@
+name: McSellwand
+version: 1.0.0
+main: com.manilamc.mcsellwand.McSellwand
+api-version: '1.21'
+depend: [Vault]
+softdepend: []
+commands:
+  sellwand:
+    description: Manage the Amethyst Sellwand.
+    usage: /sellwand give <player> [amount]
+    aliases: [sw]
+permissions:
+  mcsellwand.use:
+    description: Allows players to use the Amethyst Sellwand.
+    default: true
+  mcsellwand.admin:
+    description: Allows players to give sellwands and reload the plugin.
+    default: op
