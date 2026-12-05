@@ -20,6 +20,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -38,12 +40,18 @@ public final class McSellwand extends JavaPlugin implements Listener {
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
     private final DecimalFormat moneyFormat = new DecimalFormat("#,##0.##");
     private NamespacedKey sellwandKey;
+    private NamespacedKey expiryKey;
+    private NamespacedKey usesKey;
+    private NamespacedKey durabilityKey;
     private Economy economy;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         sellwandKey = new NamespacedKey(this, "amethyst_sellwand");
+        expiryKey = new NamespacedKey(this, "expiry");
+        usesKey = new NamespacedKey(this, "uses");
+        durabilityKey = new NamespacedKey(this, "durability");
         setupEconomy();
         Bukkit.getPluginManager().registerEvents(this, this);
         getLogger().info("McSellwand enabled.");
@@ -75,20 +83,30 @@ public final class McSellwand extends JavaPlugin implements Listener {
                 sender.sendMessage(color("&cThat player is not online."));
                 return true;
             }
-            int amount = 1;
-            if (args.length >= 3) {
-                try {
-                    amount = Integer.parseInt(args[2]);
-                } catch (NumberFormatException exception) {
-                    sender.sendMessage(color("&cAmount must be a whole number."));
-                    return true;
-                }
-            }
+            int amount = parseIntArg(args, 2, 1, "amount", sender);
+            int uses = parseIntArg(args, 3, getConfig().getInt("sellwand.default-uses", -1), "uses", sender);
+            int durability = parseIntArg(args, 5, getConfig().getInt("sellwand.default-durability", -1), "durability", sender);
+            if (amount == Integer.MIN_VALUE || uses == Integer.MIN_VALUE || durability == Integer.MIN_VALUE) return true;
             if (amount < 1 || amount > 64) {
                 sender.sendMessage(color("&cAmount must be between 1 and 64."));
                 return true;
             }
-            ItemStack wand = createSellwand();
+            if (uses == 0 || uses < -1) {
+                sender.sendMessage(color("&cUses must be -1 (unlimited) or a positive number."));
+                return true;
+            }
+            String time = args.length >= 5 ? args[4] : getConfig().getString("sellwand.default-time", "never");
+            long duration = parseDuration(time);
+            if (duration == Long.MIN_VALUE) {
+                sender.sendMessage(color("&cInvalid time. Use 30s, 10m, 2h, 7d, or never."));
+                return true;
+            }
+            int maxDurability = Material.NETHERITE_AXE.getMaxDurability();
+            if (durability == 0 || durability < -1 || durability > maxDurability) {
+                sender.sendMessage(color("&cDurability must be -1 (unlimited) or between 1 and " + maxDurability + "."));
+                return true;
+            }
+            ItemStack wand = createSellwand(uses, duration, durability);
             wand.setAmount(amount);
             Map<Integer, ItemStack> overflow = target.getInventory().addItem(wand);
             overflow.values().forEach(item -> target.getWorld().dropItemNaturally(target.getLocation(), item));
@@ -101,22 +119,58 @@ public final class McSellwand extends JavaPlugin implements Listener {
         return true;
     }
 
-    public ItemStack createSellwand() {
+    private int parseIntArg(String[] args, int index, int fallback, String name, CommandSender sender) {
+        if (args.length <= index) return fallback;
+        try { return Integer.parseInt(args[index]); }
+        catch (NumberFormatException exception) {
+            sender.sendMessage(color("&c" + name + " must be a whole number."));
+            return Integer.MIN_VALUE;
+        }
+    }
+
+    private long parseDuration(String input) {
+        if (input == null || input.equalsIgnoreCase("never") || input.equals("-1")) return -1L;
+        Matcher matcher = Pattern.compile("(?i)(\\d+)(s|m|h|d)").matcher(input);
+        if (!matcher.matches()) return Long.MIN_VALUE;
+        try {
+            long value = Long.parseLong(matcher.group(1));
+            long multiplier = switch (matcher.group(2).toLowerCase()) {
+                case "s" -> 1_000L;
+                case "m" -> 60_000L;
+                case "h" -> 3_600_000L;
+                case "d" -> 86_400_000L;
+                default -> 0L;
+            };
+            return Math.addExact(System.currentTimeMillis(), Math.multiplyExact(value, multiplier));
+        } catch (ArithmeticException | NumberFormatException exception) { return Long.MIN_VALUE; }
+    }
+
+    public ItemStack createSellwand(int uses, long expiry, int durability) {
         ItemStack item = new ItemStack(Material.NETHERITE_AXE);
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
-
         meta.setDisplayName(color(getConfig().getString("sellwand.name", "&#A20AD6ᴬᴍᴇᴛʜʏsᴛ sᴇʟʟᴡᴀɴᴅ")));
-        List<String> lore = getConfig().getStringList("sellwand.lore");
-        if (!lore.isEmpty()) meta.setLore(lore.stream().map(McSellwand::color).toList());
-
+        List<String> lore = new java.util.ArrayList<>(getConfig().getStringList("sellwand.lore").stream().map(McSellwand::color).toList());
+        lore.add(color("&8"));
+        lore.add(color("&#A20AD6ᴡᴀɴᴅ sᴛᴀᴛs"));
+        lore.add(color("&7ᴜsᴇs: &f" + (uses == -1 ? "∞" : uses)));
+        lore.add(color("&7ᴇxᴘɪʀᴇs: &f" + (expiry == -1 ? "ɴᴇᴠᴇʀ" : "ᴛɪᴍᴇ ʟɪᴍɪᴛ")));
+        lore.add(color("&7ᴅᴜʀᴀʙɪʟɪᴛʏ: &f" + (durability == -1 ? "∞" : durability)));
+        meta.setLore(lore);
         addEnchantment(meta, "unbreaking", Enchantment.UNBREAKING);
         addEnchantment(meta, "efficiency", Enchantment.EFFICIENCY);
         addEnchantment(meta, "fortune", Enchantment.FORTUNE);
         addEnchantment(meta, "mending", Enchantment.MENDING);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-        meta.setUnbreakable(true);
-        meta.getPersistentDataContainer().set(sellwandKey, PersistentDataType.BYTE, (byte) 1);
+        meta.setUnbreakable(durability == -1);
+        PersistentDataContainer data = meta.getPersistentDataContainer();
+        data.set(sellwandKey, PersistentDataType.BYTE, (byte) 1);
+        data.set(usesKey, PersistentDataType.INTEGER, uses);
+        data.set(durabilityKey, PersistentDataType.INTEGER, durability);
+        if (expiry >= 0) data.set(expiryKey, PersistentDataType.LONG, expiry);
+        if (durability > 0 && meta instanceof Damageable damageable) {
+            damageable.setDamage(Material.NETHERITE_AXE.getMaxDurability() - durability);
+        }
         item.setItemMeta(meta);
         return item;
     }
@@ -159,15 +213,62 @@ public final class McSellwand extends JavaPlugin implements Listener {
 
         event.setUseInteractedBlock(Event.Result.DENY);
         event.setCancelled(true);
-        sellInventory(player, holder.getInventory());
+        ItemMeta meta = held.getItemMeta();
+        PersistentDataContainer data = meta.getPersistentDataContainer();
+        Long expiry = data.get(expiryKey, PersistentDataType.LONG);
+        if (expiry != null && System.currentTimeMillis() >= expiry) {
+            player.getInventory().setItemInMainHand(null);
+            player.sendMessage(message("expired"));
+            return;
+        }
+        Integer uses = data.get(usesKey, PersistentDataType.INTEGER);
+        if (uses != null && uses == 0) {
+            player.getInventory().setItemInMainHand(null);
+            player.sendMessage(message("depleted"));
+            return;
+        }
+        if (sellInventory(player, holder.getInventory())) consumeUseAndDurability(player, held, uses);
     }
 
-    private void sellInventory(Player player, Inventory inventory) {
+    private void consumeUseAndDurability(Player player, ItemStack held, Integer uses) {
+        ItemMeta meta = held.getItemMeta();
+        PersistentDataContainer data = meta.getPersistentDataContainer();
+        if (uses != null && uses > 0) {
+            uses--;
+            data.set(usesKey, PersistentDataType.INTEGER, uses);
+            if (uses == 0) {
+                player.getInventory().setItemInMainHand(null);
+                player.sendMessage(message("depleted"));
+                return;
+            }
+        }
+        Integer durability = data.get(durabilityKey, PersistentDataType.INTEGER);
+        if (durability != null && durability > 0) {
+            durability--;
+            data.set(durabilityKey, PersistentDataType.INTEGER, durability);
+            if (durability == 0) {
+                player.getInventory().setItemInMainHand(null);
+                player.sendMessage(message("broken"));
+                return;
+            }
+            if (meta instanceof Damageable damageable) damageable.setDamage(Material.NETHERITE_AXE.getMaxDurability() - durability);
+        }
+        List<String> lore = meta.getLore();
+        if (lore != null && lore.size() >= 3) {
+            lore.set(lore.size() - 3, color("&7ᴜsᴇs: &f" + (uses == null || uses == -1 ? "∞" : uses)));
+            lore.set(lore.size() - 1, color("&7ᴅᴜʀᴀʙɪʟɪᴛʏ: &f" + (durability == null || durability == -1 ? "∞" : durability)));
+            meta.setLore(lore);
+        }
+        held.setItemMeta(meta);
+        player.getInventory().setItemInMainHand(held);
+    }
+
+    private boolean sellInventory(Player player, Inventory inventory) {
         if (economy == null) {
             setupEconomy();
             if (economy == null) {
                 player.sendMessage(message("no-economy"));
-                return;
+                return false;
             }
         }
 
@@ -187,19 +288,20 @@ public final class McSellwand extends JavaPlugin implements Listener {
 
         if (toSell.isEmpty() || total <= 0.0) {
             player.sendMessage(message("nothing-to-sell"));
-            return;
+            return false;
         }
 
         var response = economy.depositPlayer(player, total);
         if (!response.transactionSuccess()) {
             player.sendMessage(color("&cThe sale could not be completed. Your items were not removed."));
-            return;
+            return false;
         }
 
         toSell.keySet().forEach(slot -> inventory.setItem(slot, null));
         player.sendMessage(message("sold")
                 .replace("%items%", String.valueOf(itemCount))
                 .replace("%money%", moneyFormat.format(total)));
+        return true;
     }
 
     private String message(String path) {
