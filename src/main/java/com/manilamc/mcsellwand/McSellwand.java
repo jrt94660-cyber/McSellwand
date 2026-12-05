@@ -162,6 +162,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
         addEnchantment(meta, "fortune", Enchantment.FORTUNE);
         addEnchantment(meta, "mending", Enchantment.MENDING);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        meta.setMaxStackSize(1);
         meta.setUnbreakable(durability == -1);
         PersistentDataContainer data = meta.getPersistentDataContainer();
         data.set(sellwandKey, PersistentDataType.BYTE, (byte) 1);
