@@ -19,6 +19,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -54,6 +55,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
         durabilityKey = new NamespacedKey(this, "durability");
         setupEconomy();
         Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getScheduler().runTaskTimer(this, this::removeExpiredWands, 20L, 20L);
         getLogger().info("McSellwand enabled.");
     }
 
@@ -230,6 +232,29 @@ public final class McSellwand extends JavaPlugin implements Listener {
             return;
         }
         if (sellInventory(player, holder.getInventory())) consumeUseAndDurability(player, held, uses);
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        removeExpiredWands();
+    }
+
+    private void removeExpiredWands() {
+        long now = System.currentTimeMillis();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            ItemStack[] contents = player.getInventory().getContents();
+            boolean removed = false;
+            for (int slot = 0; slot < contents.length; slot++) {
+                ItemStack item = contents[slot];
+                if (!isSellwand(item)) continue;
+                Long expiry = item.getItemMeta().getPersistentDataContainer().get(expiryKey, PersistentDataType.LONG);
+                if (expiry != null && now >= expiry) {
+                    player.getInventory().setItem(slot, null);
+                    removed = true;
+                }
+            }
+            if (removed) player.sendMessage(message("expired"));
+        }
     }
 
     private void consumeUseAndDurability(Player player, ItemStack held, Integer uses) {
