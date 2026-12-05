@@ -7,7 +7,7 @@ softdepend: []
 commands:
   sellwand:
     description: Manage the Amethyst Sellwand.
-    usage: /sellwand give <player> [amount]
+    usage: /sellwand give <player> [amount] [uses] [time] [durability]
     aliases: [sw]
 permissions:
   mcsellwand.use:
