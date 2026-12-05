@@ -48,4 +48,7 @@ messages:
   expired: "&#A20AD6&lSELLWAND &8» &cThis sellwand has self-destructed."
   depleted: "&#A20AD6&lSELLWAND &8» &cThis sellwand has no uses left."
   broken: "&#A20AD6&lSELLWAND &8» &cYour sellwand has broken."
-  usage: "&cUsage: /sellwand give <player> [amount] [uses] [time] [durability] | /sellwand reload"
+  uses-updated: "&#A20AD6&lSELLWAND &8» &7Remaining uses set to &f%uses%&7."
+  time-updated: "&#A20AD6&lSELLWAND &8» &7Self-destruct timer set to &f%time%&7."
+  durability-updated: "&#A20AD6&lSELLWAND &8» &7Remaining durability set to &f%durability%&7."
+  usage: "&cUsage: /sellwand give <player> [amount] | /sellwand uses <amount> | /sellwand time <duration|never> | /sellwand durability <amount> | /sellwand reload"
