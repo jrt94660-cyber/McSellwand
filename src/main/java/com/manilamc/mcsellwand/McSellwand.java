@@ -86,34 +86,96 @@ public final class McSellwand extends JavaPlugin implements Listener {
                 return true;
             }
             int amount = parseIntArg(args, 2, 1, "amount", sender);
-            int uses = parseIntArg(args, 3, getConfig().getInt("sellwand.default-uses", -1), "uses", sender);
-            int durability = parseIntArg(args, 5, getConfig().getInt("sellwand.default-durability", -1), "durability", sender);
-            if (amount == Integer.MIN_VALUE || uses == Integer.MIN_VALUE || durability == Integer.MIN_VALUE) return true;
+            if (amount == Integer.MIN_VALUE) return true;
             if (amount < 1 || amount > 64) {
                 sender.sendMessage(color("&cAmount must be between 1 and 64."));
                 return true;
             }
-            if (uses == 0 || uses < -1) {
-                sender.sendMessage(color("&cUses must be -1 (unlimited) or a positive number."));
-                return true;
-            }
-            String time = args.length >= 5 ? args[4] : getConfig().getString("sellwand.default-time", "never");
-            long duration = parseDuration(time);
-            if (duration == Long.MIN_VALUE) {
-                sender.sendMessage(color("&cInvalid time. Use 30s, 10m, 2h, 7d, or never."));
-                return true;
-            }
+            int uses = getConfig().getInt("sellwand.default-uses", -1);
+            String defaultTime = getConfig().getString("sellwand.default-time", "never");
+            long expiry = parseDuration(defaultTime);
+            int durability = getConfig().getInt("sellwand.default-durability", -1);
             int maxDurability = Material.NETHERITE_AXE.getMaxDurability();
-            if (durability == 0 || durability < -1 || durability > maxDurability) {
-                sender.sendMessage(color("&cDurability must be -1 (unlimited) or between 1 and " + maxDurability + "."));
+            if (uses == 0 || uses < -1 || expiry == Long.MIN_VALUE
+                    || durability == 0 || durability < -1 || durability > maxDurability) {
+                sender.sendMessage(color("&cInvalid default sellwand settings in config.yml."));
                 return true;
             }
-            ItemStack wand = createSellwand(uses, duration, durability);
+            ItemStack wand = createSellwand(uses, expiry, durability);
             wand.setAmount(amount);
             Map<Integer, ItemStack> overflow = target.getInventory().addItem(wand);
             overflow.values().forEach(item -> target.getWorld().dropItemNaturally(target.getLocation(), item));
             sender.sendMessage(message("given").replace("%player%", target.getName()));
             target.sendMessage(message("received"));
+            return true;
+        }
+
+        if (args.length >= 2 && (args[0].equalsIgnoreCase("uses")
+                || args[0].equalsIgnoreCase("time")
+                || args[0].equalsIgnoreCase("durability"))) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(color("&cThis command must be used by a player holding a sellwand."));
+                return true;
+            }
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!isSellwand(held)) {
+                player.sendMessage(color("&cYou must hold an Amethyst Sellwand in your main hand."));
+                return true;
+            }
+            ItemMeta meta = held.getItemMeta();
+            PersistentDataContainer data = meta.getPersistentDataContainer();
+
+            if (args[0].equalsIgnoreCase("uses")) {
+                int uses;
+                try { uses = Integer.parseInt(args[1]); }
+                catch (NumberFormatException exception) {
+                    player.sendMessage(color("&cUses must be a whole number."));
+                    return true;
+                }
+                if (uses == 0 || uses < -1) {
+                    player.sendMessage(color("&cUses must be -1 (unlimited) or a positive number."));
+                    return true;
+                }
+                data.set(usesKey, PersistentDataType.INTEGER, uses);
+                updateStatsLore(meta);
+                held.setItemMeta(meta);
+                player.sendMessage(message("uses-updated").replace("%uses%", uses == -1 ? "unlimited" : String.valueOf(uses)));
+                return true;
+            }
+
+            if (args[0].equalsIgnoreCase("time")) {
+                long expiry = parseDuration(args[1]);
+                if (expiry == Long.MIN_VALUE) {
+                    player.sendMessage(color("&cInvalid time. Use 30s, 10m, 2h, 7d, or never."));
+                    return true;
+                }
+                if (expiry == -1L) data.remove(expiryKey);
+                else data.set(expiryKey, PersistentDataType.LONG, expiry);
+                updateStatsLore(meta);
+                held.setItemMeta(meta);
+                player.sendMessage(message("time-updated").replace("%time%", args[1]));
+                return true;
+            }
+
+            int durability;
+            try { durability = Integer.parseInt(args[1]); }
+            catch (NumberFormatException exception) {
+                player.sendMessage(color("&cDurability must be a whole number."));
+                return true;
+            }
+            int maxDurability = Material.NETHERITE_AXE.getMaxDurability();
+            if (durability == 0 || durability < -1 || durability > maxDurability) {
+                player.sendMessage(color("&cDurability must be -1 (unlimited) or between 1 and " + maxDurability + "."));
+                return true;
+            }
+            data.set(durabilityKey, PersistentDataType.INTEGER, durability);
+            meta.setUnbreakable(durability == -1);
+            if (meta instanceof Damageable damageable) {
+                damageable.setDamage(durability == -1 ? 0 : maxDurability - durability);
+            }
+            updateStatsLore(meta);
+            held.setItemMeta(meta);
+            player.sendMessage(message("durability-updated").replace("%durability%", durability == -1 ? "unlimited" : String.valueOf(durability)));
             return true;
         }
 
@@ -145,6 +207,20 @@ public final class McSellwand extends JavaPlugin implements Listener {
             };
             return Math.addExact(System.currentTimeMillis(), Math.multiplyExact(value, multiplier));
         } catch (ArithmeticException | NumberFormatException exception) { return Long.MIN_VALUE; }
+    }
+
+    private void updateStatsLore(ItemMeta meta) {
+        List<String> lore = meta.getLore();
+        if (lore == null || lore.size() < 3) return;
+        PersistentDataContainer data = meta.getPersistentDataContainer();
+        Integer uses = data.get(usesKey, PersistentDataType.INTEGER);
+        Long expiry = data.get(expiryKey, PersistentDataType.LONG);
+        Integer durability = data.get(durabilityKey, PersistentDataType.INTEGER);
+        int end = lore.size();
+        lore.set(end - 3, color("&7ᴜsᴇs: &f" + (uses == null || uses == -1 ? "∞" : uses)));
+        lore.set(end - 2, color("&7ᴇxᴘɪʀᴇs: &f" + (expiry == null ? "ɴᴇᴠᴇʀ" : "ᴀᴄᴛɪᴠᴇ")));
+        lore.set(end - 1, color("&7ᴅᴜʀᴀʙɪʟɪᴛʏ: &f" + (durability == null || durability == -1 ? "∞" : durability)));
+        meta.setLore(lore);
     }
 
     public ItemStack createSellwand(int uses, long expiry, int durability) {
@@ -280,12 +356,7 @@ public final class McSellwand extends JavaPlugin implements Listener {
             }
             if (meta instanceof Damageable damageable) damageable.setDamage(Material.NETHERITE_AXE.getMaxDurability() - durability);
         }
-        List<String> lore = meta.getLore();
-        if (lore != null && lore.size() >= 3) {
-            lore.set(lore.size() - 3, color("&7ᴜsᴇs: &f" + (uses == null || uses == -1 ? "∞" : uses)));
-            lore.set(lore.size() - 1, color("&7ᴅᴜʀᴀʙɪʟɪᴛʏ: &f" + (durability == null || durability == -1 ? "∞" : durability)));
-            meta.setLore(lore);
-        }
+        updateStatsLore(meta);
         held.setItemMeta(meta);
         player.getInventory().setItemInMainHand(held);
     }
